@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Учет личных расходов</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="header">
+    <div class="container header__inner">
+      <h1 class="header__title">Учет личных расходов</h1>
+      <div class="actions">
+        <button class="button" type="button" id="export-button">Экспорт JSON</button>
+        <button class="button" type="button" id="import-button">Импорт JSON</button>
+        <input type="file" id="import-input" accept=".json,application/json" hidden>
+      </div>
+    </div>
+    <div class="container profiles grid">
+      <div class="col-4">
+        <label class="field__label" for="profile-select">Активный профиль</label>
+        <div class="inline">
+          <select class="input" id="profile-select"></select>
+          <button class="button button--danger" type="button" id="delete-profile-button">Удалить</button>
+        </div>
+      </div>
+      <form class="col-4" id="profile-form" novalidate>
+        <label class="field__label" for="profile-name">Новый профиль</label>
+        <div class="inline">
+          <input class="input" id="profile-name" name="name" type="text" autocomplete="off" aria-describedby="profile-name-error">
+          <button class="button" type="submit">Создать</button>
+        </div>
+        <p class="field__error" id="profile-name-error"></p>
+      </form>
+      <div class="profiles__note col-4">
+        <p>Профили хранятся только в этом браузере и не отправляются на сервер. Паролей нет: профили не защищают данные от других людей.</p>
+        <p id="profile-hint" hidden>Единственный профиль удалить нельзя.</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="container grid">
+    <p class="notice col-12" id="notice" role="status" hidden></p>
+
+    <section class="summary col-12 grid" aria-label="Итоги">
+      <div class="summary__item col-4">
+        <h2 class="summary__label">Баланс за все время</h2>
+        <p class="summary__value" id="balance"></p>
+      </div>
+      <div class="summary__item col-4">
+        <h2 class="summary__label">Доходы за период</h2>
+        <p class="summary__value summary__value--income" id="income-total"></p>
+      </div>
+      <div class="summary__item col-4">
+        <h2 class="summary__label">Расходы за период</h2>
+        <p class="summary__value summary__value--expense" id="expense-total"></p>
+      </div>
+      <p class="summary__period col-12" id="period-label"></p>
+    </section>
+
+    <section class="panel budget col-12 grid" aria-labelledby="budget-title">
+      <h2 class="panel__title col-12" id="budget-title">Недельный лимит</h2>
+
+      <form class="col-4" id="limit-form" novalidate>
+        <label class="field__label" for="limit">Лимит расходов на неделю, ₸</label>
+        <input class="input input--number" id="limit" name="limit" type="text" inputmode="decimal" autocomplete="off" aria-describedby="limit-error">
+        <p class="field__error" id="limit-error"></p>
+        <div class="actions">
+          <button class="button button--primary" type="submit">Сохранить лимит</button>
+          <button class="button" type="button" id="remove-limit-button" hidden>Убрать лимит</button>
+        </div>
+      </form>
+
+      <dl class="col-8 grid">
+        <div class="col-6">
+          <dt class="field__label">Остаток на неделю</dt>
+          <dd class="budget__value" id="week-remaining"></dd>
+        </div>
+        <div class="col-6">
+          <dt class="field__label">Ориентир на сегодня</dt>
+          <dd class="budget__value" id="today-guide"></dd>
+        </div>
+        <div class="col-6">
+          <dt class="field__label">Ориентир на завтра</dt>
+          <dd class="budget__value" id="tomorrow-guide"></dd>
+        </div>
+        <div class="col-6" id="overspent-item" hidden>
+          <dt class="field__label">Перерасход</dt>
+          <dd class="budget__value budget__value--over" id="overspent"></dd>
+        </div>
+      </dl>
+
+      <div class="budget__notes col-12">
+        <p id="week-note"></p>
+        <p>Дневные суммы служат ориентиром, а не жестким запретом: расходы можно добавлять и при превышении лимита. Фильтры списка на этот блок не влияют.</p>
+      </div>
+    </section>
+
+    <section class="panel col-4" aria-labelledby="form-title">
+      <h2 class="panel__title" id="form-title">Новая операция</h2>
+      <form id="operation-form" novalidate>
+        <fieldset class="field segmented">
+          <legend class="field__label">Тип</legend>
+          <label><input type="radio" name="type" value="expense" checked><span>Расход</span></label>
+          <label><input type="radio" name="type" value="income"><span>Доход</span></label>
+        </fieldset>
+
+        <div class="field">
+          <label class="field__label" for="title">Название</label>
+          <input class="input" id="title" name="title" type="text" autocomplete="off" aria-describedby="title-error">
+          <p class="field__error" id="title-error"></p>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="amount">Сумма, ₸</label>
+          <input class="input input--number" id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" aria-describedby="amount-error">
+          <p class="field__error" id="amount-error"></p>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="category">Категория</label>
+          <select class="input" id="category" name="category" aria-describedby="category-error"></select>
+          <p class="field__error" id="category-error"></p>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="date">Дата</label>
+          <input class="input" id="date" name="date" type="date" min="2000-01-01" aria-describedby="date-error">
+          <p class="field__error" id="date-error"></p>
+        </div>
+
+        <div class="actions">
+          <button class="button button--primary" type="submit" id="submit-button">Добавить</button>
+          <button class="button" type="button" id="cancel-button" hidden>Отменить</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel col-8" aria-labelledby="list-title">
+      <h2 class="panel__title" id="list-title">Операции</h2>
+
+      <form class="filters grid" id="filters-form">
+        <div class="field col-12">
+          <label class="field__label" for="search">Поиск по названию</label>
+          <input class="input" id="search" name="search" type="search" autocomplete="off">
+        </div>
+        <div class="field col-6">
+          <label class="field__label" for="filter-type">Тип</label>
+          <select class="input" id="filter-type" name="type">
+            <option value="">Все типы</option>
+            <option value="income">Доходы</option>
+            <option value="expense">Расходы</option>
+          </select>
+        </div>
+        <div class="field col-6">
+          <label class="field__label" for="filter-category">Категория</label>
+          <select class="input" id="filter-category" name="category"></select>
+        </div>
+        <div class="field col-4">
+          <label class="field__label" for="date-from">Период с</label>
+          <input class="input" id="date-from" name="from" type="date" aria-describedby="period-error">
+        </div>
+        <div class="field col-4">
+          <label class="field__label" for="date-to">по</label>
+          <input class="input" id="date-to" name="to" type="date" aria-describedby="period-error">
+        </div>
+        <div class="filters__reset col-4">
+          <button class="button" type="reset">Сбросить фильтры</button>
+        </div>
+        <p class="field__error col-12" id="period-error" role="alert"></p>
+      </form>
+
+      <p class="list-count" id="list-count"></p>
+      <table class="table" id="table">
+        <thead>
+          <tr>
+            <th scope="col">Дата</th>
+            <th scope="col">Название</th>
+            <th scope="col">Категория</th>
+            <th scope="col" class="table__amount">Сумма</th>
+            <th scope="col"><span class="visually-hidden">Действия</span></th>
+          </tr>
+        </thead>
+        <tbody id="operations-body"></tbody>
+      </table>
+      <p class="empty" id="empty" hidden></p>
+    </section>
+  </main>
+
+  <dialog class="dialog" id="confirm-dialog" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 class="panel__title" id="confirm-title"></h2>
+      <p class="dialog__text" id="confirm-text"></p>
+      <div class="actions actions--end">
+        <button class="button" value="cancel" autofocus>Отмена</button>
+        <button class="button button--danger" value="confirm" id="confirm-button"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <noscript><p class="container">Для работы приложения включите JavaScript.</p></noscript>
+</body>
+</html>
